@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+invalidate-result-*.json
+/audit-manifest.json

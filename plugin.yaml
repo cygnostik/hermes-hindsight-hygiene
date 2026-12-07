@@ -1,0 +1,21 @@
+name: hindsight-hygiene
+version: "1.0.0"
+manifest_version: 2
+api_version: 1
+requires_hermes: ">=0.23.2"
+description: >-
+  Hindsight 2.0 memory-bank hygiene: bank-isolation checks, 2.0 defaults
+  alignment, safe curatable-fact curation, and a silent cron health gate.
+  Zero tools, zero hooks, zero middleware — installs add no prompt tokens.
+author: "Hermes Community"
+license: MIT
+provides_tools: []
+provides_hooks: []
+provides_middleware: []
+requires_env: []
+python_dependencies: []
+tags:
+  - memory
+  - hindsight
+  - hygiene
+  - maintenance
