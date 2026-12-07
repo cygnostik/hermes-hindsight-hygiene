@@ -702,7 +702,7 @@ def cmd_cron_check(args) -> int:
             base = effective_api_url(cfg, mode)
             try:
                 status, payload = rest_request(
-                    "GET", api_join(base, f"/v1/default/banks/{cfg['bank_id']}"),
+                    "GET", api_join(base, f"/v1/default/banks/{cfg['bank_id']}/stats"),
                     resolve_api_key(cfg), timeout=args.timeout)
                 if not (200 <= status < 300):
                     reasons.append(f"{name}: bank GET returned HTTP {status}")

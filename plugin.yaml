@@ -7,7 +7,7 @@ description: >-
   Hindsight 2.0 memory-bank hygiene: bank-isolation checks, 2.0 defaults
   alignment, safe curatable-fact curation, and a silent cron health gate.
   Zero tools, zero hooks, zero middleware — installs add no prompt tokens.
-author: "Hermes Community"
+author: "cygnostik"
 license: MIT
 provides_tools: []
 provides_hooks: []

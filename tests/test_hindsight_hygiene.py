@@ -482,7 +482,7 @@ def test_cron_check_healthy_is_exactly_silent_gate(run_cli, home, mock_server, a
     assert code == 0, err
     assert out == '{"wakeAgent": false}\n'
     assert err == ""
-    gets = [p for m, p, _ in store.calls if m == "GET" and p.endswith("/bank-alpha")]
+    gets = [p for m, p, _ in store.calls if m == "GET" and p.endswith("/bank-alpha/stats")]
     assert len(gets) == 1
 
 
@@ -647,8 +647,10 @@ def test_skill_frontmatter_matches_directory():
 
 def test_no_personal_paths_or_owner_identifiers_anywhere():
     # Built by parts so the needles never appear as literals in this file.
-    needles = ["/" + "Users" + "/", "cygno" + "stik", "Chr" + "is",
+    # Public maintainer handle is allowed in manifest/README metadata, never in runtime code.
+    needles = ["/" + "Users" + "/", "Chr" + "is",
                "-M" + "AC", "kimi-" + "k3", "hermes-" + "clini" + "cal-practice"]
+    runtime_only_needles = ["cygno" + "stik"]
     # NB: a bare "for" + "ge" needle is deliberately omitted: it is a substring
     # of ordinary words such as "forget" and would produce false positives.
     suffixes = {".md", ".yaml", ".py", ".txt", ".json", ".toml", ""}
@@ -663,9 +665,14 @@ def test_no_personal_paths_or_owner_identifiers_anywhere():
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
+        rel = str(path.relative_to(ROOT))
         for needle in needles:
             if needle in text:
-                offenders.append((str(path.relative_to(ROOT)), needle))
+                offenders.append((rel, needle))
+        if rel.startswith(("scripts/", "skills/", "tests/")):
+            for needle in runtime_only_needles:
+                if needle in text:
+                    offenders.append((rel, needle))
     assert offenders == [], f"personal/owner-specific strings found: {offenders}"
 
 

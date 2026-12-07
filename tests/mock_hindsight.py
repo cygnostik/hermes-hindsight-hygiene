@@ -69,12 +69,12 @@ class MockHandler(BaseHTTPRequestHandler):
         body = self._body() if method in ("POST", "PATCH", "PUT") else None
         self.store.calls.append((method, path, body))
 
-        m = re.fullmatch(r"/v1/default/banks/([^/]+)", path)
+        m = re.fullmatch(r"/v1/default/banks/([^/]+)/stats", path)
         if m and method == "GET":
             bank_id = m.group(1)
             if bank_id not in self.store.banks:
                 return self._send(404, {"error": "unknown bank"})
-            return self._send(200, {"bank_id": bank_id, "name": bank_id})
+            return self._send(200, {"bank_id": bank_id, "total_nodes": len(self.store.banks[bank_id]["memories"])})
 
         m = re.fullmatch(r"/v1/default/banks/([^/]+)/config", path)
         if m:

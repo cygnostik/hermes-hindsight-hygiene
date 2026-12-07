@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hindsight Hygiene — launch media compositor</title>
+<!--
+  Self-contained launch-media compositor for Hindsight Hygiene (community Hermes plugin).
+  Render with render_media.mjs (it serves media/ over loopback HTTP, because Chromium
+  refuses to load local woff2 fonts from file:// URLs), or serve this directory yourself:
+    promo.html#mode=catalog   (2:1 Marketplace banner; title + value prop live in the measured safe-area intersection)
+    promo.html#mode=social    (1280x640 GitHub Social preview, solid background)
+    promo.html#mode=hero      (1600x800 README lead image)
+    promo.html#mode=shot1     (16:10 proof: bank isolation / 2.0 defaults)
+    promo.html#mode=shot2     (16:10 proof: protected boundary guard)
+    promo.html#mode=shot3     (16:10 proof: dated correction + silent cron gate)
+
+  All terminal text below is verbatim stdout from docs/demo/*.txt (synthetic fixture data,
+  produced by scripts/make_demo_outputs.py against a local mock REST server). The demo-data
+  JSON block is regenerated from those files by render_media.mjs; do not hand-edit it.
+  Fonts: Departure Mono / Oxanium (SIL OFL 1.1), files in media/fonts/. See media/NOTICE.md.
+  No network calls, no external assets, no embedded base64 in this source file.
+-->
+<style>
+@font-face{font-family:'HH Display';src:url('fonts/Oxanium-wght.woff2') format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:'HH Mono';src:url('fonts/DepartureMono-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+:root{
+  --ink:#0a0806; --ink2:#140e09; --glass:rgba(20,14,10,.80); --glass2:rgba(16,11,8,.72);
+  --amber:#ffb347; --amber-hi:#ffd79a; --amber-mid:#c98a45; --amber-dim:#9a6a34;
+  --amber-faint:rgba(255,179,71,.12); --ivory:#efe2c8; --ivory-2:#c9b698;
+  --signal:#7fe0c0; --warm:#ff9d5c; --hair:rgba(255,179,71,.22); --hair2:rgba(255,179,71,.11);
+  --s:1;
+  --display:'HH Display', ui-sans-serif, system-ui, 'Arial Black', sans-serif;
+  --mono:'HH Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ink)}
+body{font-family:var(--mono);color:var(--ivory)}
+.stage{position:absolute;inset:0;overflow:hidden;background:var(--ink)}
+/* ---- atmosphere: dim 80s office, warm CRT bloom, smoked-glass desk horizon ---- */
+.atm{position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(60% 55% at 50% 60%, rgba(255,150,52,.16), transparent 72%),
+    radial-gradient(38% 46% at 82% 16%, rgba(255,190,90,.07), transparent 70%),
+    radial-gradient(40% 40% at 12% 88%, rgba(255,120,30,.05), transparent 75%),
+    linear-gradient(180deg,#08060500 0%,#0b0806 46%,#140d08 100%),
+    linear-gradient(180deg,#0a0806 0%,#0c0806 100%);
+}
+.desk{position:absolute;left:0;right:0;bottom:0;height:24%;z-index:0;
+  background:linear-gradient(180deg, transparent, rgba(255,150,60,.08) 55%, rgba(0,0,0,.5));
+  border-top:1px solid rgba(255,179,71,.07);}
+.techgrid{position:absolute;inset:0;z-index:0;opacity:.7;
+  background-image:
+    linear-gradient(rgba(255,179,71,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,179,71,.045) 1px, transparent 1px);
+  background-size:calc(48px * var(--s)) calc(48px * var(--s));
+  -webkit-mask-image:radial-gradient(ellipse 80% 90% at 50% 45%, #000 0%, transparent 78%);
+  mask-image:radial-gradient(ellipse 80% 90% at 50% 45%, #000 0%, transparent 78%);
+}
+.grain{position:absolute;inset:0;z-index:1;opacity:.05;pointer-events:none;background-size:128px 128px}
+.scan{position:absolute;inset:0;z-index:1;opacity:.35;pointer-events:none;
+  background:repeating-linear-gradient(to bottom,
+    rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+    rgba(0,0,0,.14) 3px, rgba(0,0,0,.14) 4px)}
+.vig{position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:radial-gradient(ellipse 78% 82% at 50% 44%, transparent 52%, rgba(0,0,0,.55) 100%)}
+.content{position:absolute;inset:0;z-index:3}
+
+/* ---- shared type ---- */
+.eyebrow{font-family:var(--mono);color:var(--amber-mid);letter-spacing:.28em;text-transform:uppercase;
+  font-size:calc(11px * var(--s))}
+.title{font-family:var(--display);font-weight:800;white-space:nowrap;letter-spacing:.005em;line-height:1;
+  background:linear-gradient(180deg,#fff3d8 0%,#ffd08a 42%,#ff9f36 78%,#e07a1c 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:-1.4px 0 rgba(255,80,60,.22),1.4px 0 rgba(70,210,255,.16),0 0 calc(22px * var(--s)) rgba(255,160,60,.30);
+  filter:drop-shadow(0 0 calc(10px * var(--s)) rgba(255,150,50,.20))}
+.value{font-family:var(--display);font-weight:500;color:var(--ivory);letter-spacing:.01em}
+.dim{color:var(--ivory-2)}
+.tag{display:inline-flex;align-items:center;gap:calc(7px * var(--s));
+  border:1px solid var(--hair);background:rgba(255,179,71,.05);
+  padding:calc(5px * var(--s)) calc(11px * var(--s));font-family:var(--mono);
+  font-size:calc(11px * var(--s));color:var(--amber-mid);letter-spacing:.12em;text-transform:uppercase}
+.chip{border:1px solid var(--hair2);background:rgba(255,179,71,.035);
+  padding:calc(6px * var(--s)) calc(10px * var(--s));font-family:var(--mono);font-size:calc(12px * var(--s));
+  color:var(--amber-mid);letter-spacing:.08em;white-space:nowrap}
+.chip b{color:var(--amber-hi);font-weight:400}
+.panel{position:relative;background:linear-gradient(160deg,var(--glass),var(--glass2));
+  border:1px solid var(--hair);
+  box-shadow:inset 0 1px 0 rgba(255,220,170,.045),0 calc(18px * var(--s)) calc(50px * var(--s)) rgba(0,0,0,.5),
+    0 0 calc(34px * var(--s)) rgba(255,140,40,.05);
+  -webkit-backdrop-filter:blur(6px) saturate(1.15);backdrop-filter:blur(6px) saturate(1.15);
+  overflow:hidden}
+.panel::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,179,71,.5),transparent)}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;
+  padding:calc(7px * var(--s)) calc(12px * var(--s));
+  border-bottom:1px solid var(--hair2);background:rgba(255,179,71,.035);
+  font-size:calc(10.5px * var(--s));letter-spacing:.16em;text-transform:uppercase;color:var(--amber-mid)}
+.panel-hd .dot{color:var(--signal)}
+.term{margin:0;padding:calc(12px * var(--s)) calc(14px * var(--s));
+  font-family:var(--mono);font-size:calc(12.5px * var(--s));line-height:1.55;
+  color:var(--ivory-2);white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;
+  overflow:hidden;min-width:0}
+.term .k{color:var(--amber-mid)}      /* JSON key */
+.term .v{color:var(--ivory)}          /* string value */
+.term .n{color:var(--amber-hi)}       /* number */
+.term .t{color:var(--signal)}         /* true / ok */
+.term .f{color:var(--warm)}           /* false / null */
+.term .p{color:#6d5437}               /* punctuation */
+.term .c{color:var(--amber-hi)}       /* shell command */
+.term .e{color:var(--amber-hi)}         /* ellipsis / truncation marker */
+.term .cm{color:#b8935e}               /* comment / label */
+.win{position:absolute;background:linear-gradient(160deg,rgba(20,14,10,.92),rgba(12,9,7,.92));
+  border:1px solid var(--hair);box-shadow:0 calc(20px * var(--s)) calc(60px * var(--s)) rgba(0,0,0,.55),
+    0 0 calc(40px * var(--s)) rgba(255,140,40,.05)}
+.win-bar{display:flex;align-items:center;gap:calc(14px * var(--s));
+  padding:calc(9px * var(--s)) calc(16px * var(--s));border-bottom:1px solid var(--hair2);
+  background:linear-gradient(180deg,rgba(255,179,71,.09),rgba(255,179,71,.02));
+  font-size:calc(11px * var(--s));letter-spacing:.12em;color:var(--amber-mid);text-transform:uppercase}
+.win-bar .fn{color:var(--ivory);letter-spacing:.04em;text-transform:none}
+.win-bar .sp{flex:1}
+.win-bar .rt{border:1px solid var(--hair2);padding:calc(3px * var(--s)) calc(9px * var(--s));color:var(--signal)}
+.readout{display:flex;flex-wrap:wrap;gap:calc(8px * var(--s));align-items:center}
+.caption{font-family:var(--display);font-weight:500;color:var(--ivory);letter-spacing:.01em}
+.caption small{font-family:var(--mono);font-weight:400;color:var(--amber-mid);letter-spacing:.1em;text-transform:uppercase}
+.footer-band{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;
+  padding:calc(9px * var(--s)) calc(26px * var(--s));border-top:1px solid var(--hair2);
+  background:linear-gradient(90deg,rgba(10,7,5,.6),rgba(20,12,7,.35));
+  font-size:calc(10.5px * var(--s));letter-spacing:.12em;color:var(--amber-dim);text-transform:uppercase}
+.ch-tag{position:absolute;top:calc(16px * var(--s));left:calc(28px * var(--s));
+  font-family:var(--mono);font-size:calc(11px * var(--s));letter-spacing:.22em;
+  color:var(--amber-dim);text-transform:uppercase}
+.ch-tag.r, .stage[data-mode="social"] .ch-tag, .stage[data-mode^="shot"] .ch-tag{left:auto}
+.disclaimer{color:var(--amber-dim)}
+.disclaimer em{color:var(--ivory-2);font-style:normal;letter-spacing:.06em}
+
+/* ================= CATALOG (2:1) ================= */
+.stage[data-mode="catalog"] .core{
+  position:absolute;left:25%;width:50%;top:22.5%;height:32.5%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  gap:calc(10px * var(--s))}
+.stage[data-mode="catalog"] .title{font-size:calc(60px * var(--s))}
+.stage[data-mode="catalog"] .value{font-size:calc(24px * var(--s));line-height:1.3}
+.stage[data-mode="catalog"] .value .l2{color:var(--ivory-2)}
+.stage[data-mode="catalog"] .proofstrip{display:flex;align-items:center;gap:calc(10px * var(--s))}
+.stage[data-mode="catalog"] .proofstrip .json{font-family:var(--mono);font-size:calc(14px * var(--s));
+  color:var(--signal);border:1px solid rgba(127,224,192,.28);background:rgba(127,224,192,.05);
+  padding:calc(5px * var(--s)) calc(12px * var(--s))}
+.stage[data-mode="catalog"] .side{position:absolute;width:22.5%;top:15%;bottom:13%}
+.stage[data-mode="catalog"] .side.left{left:2.2%}
+.stage[data-mode="catalog"] .side.right{right:2.2%}
+.stage[data-mode="catalog"] .side .term{font-size:calc(10px * var(--s));line-height:1.5;opacity:.92}
+.stage[data-mode="catalog"] .side .panel-hd{font-size:calc(9px * var(--s))}
+.stage[data-mode="catalog"] .ch-tag{top:calc(16px * var(--s));left:calc(26px * var(--s))}
+.stage[data-mode="catalog"] .ch-tag.r{left:auto;right:calc(26px * var(--s))}
+.stage[data-mode="catalog"] .footer-band{bottom:0}
+
+/* ================= SOCIAL (1280x640) ================= */
+.stage[data-mode="social"] .left{position:absolute;left:6%;top:12%;width:52%;height:76%;
+  display:flex;flex-direction:column;justify-content:center;gap:calc(16px * var(--s))}
+.stage[data-mode="social"] .title{font-size:calc(66px * var(--s))}
+.stage[data-mode="social"] .value{font-size:calc(22px * var(--s));line-height:1.4}
+.stage[data-mode="social"] .right{position:absolute;right:5%;top:14%;width:33%;height:72%}
+.stage[data-mode="social"] .right .term{font-size:calc(10.5px * var(--s));line-height:1.5}
+.stage[data-mode="social"] .ch-tag{top:calc(20px * var(--s));right:calc(30px * var(--s))}
+
+/* ================= HERO (1600x800) ================= */
+.stage[data-mode="hero"] .left{position:absolute;left:6%;top:10%;width:47%;height:80%;
+  display:flex;flex-direction:column;justify-content:center;gap:calc(18px * var(--s))}
+.stage[data-mode="hero"] .title{font-size:calc(78px * var(--s))}
+.stage[data-mode="hero"] .value{font-size:calc(24px * var(--s));line-height:1.4}
+.stage[data-mode="hero"] .todo{font-family:var(--mono);font-size:calc(14px * var(--s));line-height:1.9;
+  color:var(--ivory-2);border-left:2px solid var(--amber-dim);padding-left:calc(14px * var(--s))}
+.stage[data-mode="hero"] .right{position:absolute;right:5%;top:14%;width:38%;height:70%}
+.stage[data-mode="hero"] .right .term{font-size:calc(11px * var(--s));line-height:1.5}
+
+/* ================= SHOTS (16:10) ================= */
+.stage[data-mode^="shot"] .frame{position:absolute;left:4%;right:4%;top:6.5%;bottom:10.5%;
+  display:flex;flex-direction:column}
+.stage[data-mode^="shot"] .frame-hd{display:flex;align-items:center;justify-content:space-between;
+  padding-bottom:calc(12px * var(--s))}
+.stage[data-mode^="shot"] .frame-hd .st{font-family:var(--display);font-weight:700;
+  font-size:calc(22px * var(--s));color:var(--amber-hi);letter-spacing:.02em}
+.stage[data-mode^="shot"] .cols{display:flex;gap:calc(16px * var(--s));flex:1;min-height:0;overflow:hidden}
+.stage[data-mode^="shot"] .col{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.stage[data-mode^="shot"] .col.wide{flex:1.35}
+.stage[data-mode^="shot"] .win{position:relative;flex:1;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.stage[data-mode^="shot"] .win .term{flex:1;font-size:calc(13px * var(--s));line-height:1.5}
+.stage[data-mode^="shot"] .win.big .term{font-size:calc(15px * var(--s))}
+.stage[data-mode^="shot"] .gate{font-family:var(--mono);color:var(--signal);
+  font-size:calc(30px * var(--s));text-align:center;padding:calc(18px * var(--s)) 0;
+  text-shadow:0 0 calc(18px * var(--s)) rgba(127,224,192,.35);border-bottom:1px solid var(--hair2)}
+.stage[data-mode^="shot"] .gate small{display:block;font-size:calc(11px * var(--s));color:var(--amber-mid);
+  letter-spacing:.18em;text-transform:uppercase;margin-top:calc(8px * var(--s))}
+.stage[data-mode^="shot"] .strip{display:flex;gap:calc(10px * var(--s));margin-top:calc(14px * var(--s));flex-wrap:wrap}
+.stage[data-mode^="shot"] .caption{margin-top:calc(14px * var(--s));font-size:calc(16px * var(--s));line-height:1.5}
+.stage[data-mode^="shot"] .caption small{display:block;margin-bottom:calc(5px * var(--s));font-size:calc(10.5px * var(--s))}
+.stage[data-mode^="shot"] .srcnote{position:absolute;left:4%;right:4%;bottom:4.5%;
+  font-size:calc(10.5px * var(--s));letter-spacing:.1em;color:var(--amber-dim);text-transform:uppercase}
+.stage[data-mode^="shot"] .ch-tag{top:calc(16px * var(--s));right:calc(30px * var(--s))}
+</style>
+</head>
+<body>
+<div id="stage" class="stage" data-mode="catalog">
+  <div class="atm"></div>
+  <div class="techgrid"></div>
+  <div class="desk"></div>
+  <div id="grain" class="grain"></div>
+  <div class="scan"></div>
+  <div id="content" class="content"></div>
+  <div class="vig"></div>
+</div>
+
+<!-- Regenerated by render_media.mjs from docs/demo/*.txt. Verbatim synthetic CLI stdout. -->
+<script id="demo-data" type="application/json">
+{"01-align-dry-run.txt":"{\n  \"mode\": \"dry-run\",\n  \"home\": \"hermes-home\",\n  \"profiles\": [\n    {\n      \"profile\": \"default\",\n      \"config\": \"hermes-home/hindsight/config.json\",\n      \"bank_id\": \"bank-default\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"set retain_cron=False (2.0 default)\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"set retain_bot_turns=False (2.0 default)\"\n      ],\n      \"warnings\": []\n    },\n    {\n      \"profile\": \"alpha\",\n      \"config\": \"hermes-home/profiles/alpha/hindsight/config.json\",\n      \"bank_id\": \"bank-alpha\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"align retain_cron: True -> False\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"align retain_bot_turns: True -> False\",\n        \"migrate dead key 'bank_mission' -> server bank config 'observations_mission', then remove locally\",\n        \"migrate dead key 'bank_retain_mission' -> server bank config 'retain_mission', then remove locally\"\n      ],\n      \"warnings\": [\n        \"mission migration needs --apply (writes config + server PATCH)\"\n      ]\n    },\n    {\n      \"profile\": \"beta\",\n      \"config\": \"hermes-home/profiles/beta/hindsight/config.json\",\n      \"bank_id\": \"bank-beta\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"set retain_cron=False (2.0 default)\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"set retain_bot_turns=False (2.0 default)\"\n      ],\n      \"warnings\": []\n    }\n  ],\n  \"isolation\": {\n    \"ok\": true,\n    \"problems\": []\n  }\n}\n","02-align-apply.txt":"{\n  \"mode\": \"apply\",\n  \"home\": \"hermes-home\",\n  \"profiles\": [\n    {\n      \"profile\": \"default\",\n      \"config\": \"hermes-home/hindsight/config.json\",\n      \"bank_id\": \"bank-default\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"set retain_cron=False (2.0 default)\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"set retain_bot_turns=False (2.0 default)\",\n        \"config.json written\"\n      ],\n      \"warnings\": []\n    },\n    {\n      \"profile\": \"alpha\",\n      \"config\": \"hermes-home/profiles/alpha/hindsight/config.json\",\n      \"bank_id\": \"bank-alpha\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"align retain_cron: True -> False\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"align retain_bot_turns: True -> False\",\n        \"migrate dead key 'bank_mission' -> server bank config 'observations_mission', then remove locally\",\n        \"migrate dead key 'bank_retain_mission' -> server bank config 'retain_mission', then remove locally\",\n        \"PATCH bank config OK (mission migration): ['observations_mission', 'retain_mission']\",\n        \"config.json written\"\n      ],\n      \"warnings\": []\n    },\n    {\n      \"profile\": \"beta\",\n      \"config\": \"hermes-home/profiles/beta/hindsight/config.json\",\n      \"bank_id\": \"bank-beta\",\n      \"mode\": \"cloud\",\n      \"actions\": [\n        \"set mirror_builtin_memory=True (2.0 default)\",\n        \"set recall_types='observation' (2.0 default)\",\n        \"set retain_cron=False (2.0 default)\",\n        \"set retain_kanban=False (2.0 default)\",\n        \"set retain_bot_turns=False (2.0 default)\",\n        \"config.json written\"\n      ],\n      \"warnings\": []\n    }\n  ],\n  \"isolation\": {\n    \"ok\": true,\n    \"problems\": []\n  }\n}\n","03-seed-builtin-dry-run.txt":"{\n  \"mode\": \"dry-run\",\n  \"profile\": \"alpha\",\n  \"bank_id\": \"bank-alpha\",\n  \"files\": [\n    \"hermes-home/profiles/alpha/memories/MEMORY.md\",\n    \"hermes-home/profiles/alpha/memories/USER.md\"\n  ],\n  \"entries\": 5,\n  \"batches\": 0,\n  \"retained\": 0,\n  \"sample\": [\n    \"Core identity: a maintenance assistant.\",\n    \"Standing directive: keep answers concise.\",\n    \"The widget service runs on port 8000.\",\n    \"Name: Example\",\n    \"Prefers concise output\"\n  ]\n}\n","04-seed-builtin-apply.txt":"{\n  \"mode\": \"apply\",\n  \"profile\": \"alpha\",\n  \"bank_id\": \"bank-alpha\",\n  \"files\": [\n    \"hermes-home/profiles/alpha/memories/MEMORY.md\",\n    \"hermes-home/profiles/alpha/memories/USER.md\"\n  ],\n  \"entries\": 5,\n  \"batches\": 1,\n  \"retained\": 5\n}\n","05-audit.txt":"{\n  \"bank_id\": \"bank-alpha\",\n  \"api_url\": \"http://127.0.0.1:59172\",\n  \"profile\": \"alpha\",\n  \"generated_at\": \"2026-03-01\",\n  \"max_items\": 1000,\n  \"counts\": {\n    \"protected\": 5,\n    \"candidate\": 4,\n    \"skipped_type\": 0\n  },\n  \"items\": \"written to demo-work/audit-manifest.json\"\n}\n","06-invalidate-dry-run.txt":"{\n  \"mode\": \"dry-run\",\n  \"bank_id\": \"bank-alpha\",\n  \"api_url\": \"http://127.0.0.1:59172\",\n  \"action\": \"invalidate\",\n  \"reason\": \"hindsight-hygiene curation\",\n  \"at\": \"2026-03-01\",\n  \"counts\": {\n    \"applied\": 0,\n    \"guarded\": 5,\n    \"skipped\": 4,\n    \"failed\": 0\n  },\n  \"results\": {\n    \"applied\": [],\n    \"guarded\": [\n      {\n        \"id\": \"m3\",\n        \"why\": \"deny-list: /\\\\bno\\\\s+[\\\\w][\\\\w\\\\s/-]{0,40}?\\\\s+was\\\\s+performed\\\\b/\"\n      },\n      {\n        \"id\": \"m6\",\n        \"why\": \"deny-list: /\\\\bcore identity\\\\b/\"\n      },\n      {\n        \"id\": \"m7\",\n        \"why\": \"deny-list: /\\\\bstanding\\\\s+(?:order|directive|instruction|constraint)\\\\b/\"\n      },\n      {\n        \"id\": \"m9\",\n        \"why\": \"deny-list: /^name\\\\s*:/\"\n      },\n      {\n        \"id\": \"m10\",\n        \"why\": \"deny-list: /^(?:prefers?|wants?|likes?)\\\\s/\"\n      }\n    ],\n    \"skipped\": [\n      {\n        \"id\": \"m1\",\n        \"why\": \"dry-run\"\n      },\n      {\n        \"id\": \"m2\",\n        \"why\": \"dry-run\"\n      },\n      {\n        \"id\": \"m8\",\n        \"why\": \"dry-run\"\n      },\n      {\n        \"id\": \"m4\",\n        \"why\": \"dry-run\"\n      }\n    ],\n    \"failed\": []\n  }\n}\n","07-invalidate-apply.txt":"{\n  \"mode\": \"apply\",\n  \"bank_id\": \"bank-alpha\",\n  \"api_url\": \"http://127.0.0.1:59172\",\n  \"action\": \"invalidate\",\n  \"reason\": \"stale port claim, case DEMO-001\",\n  \"at\": \"2026-03-01\",\n  \"counts\": {\n    \"applied\": 4,\n    \"guarded\": 5,\n    \"skipped\": 0,\n    \"failed\": 0\n  },\n  \"results\": {\n    \"applied\": [\n      {\n        \"id\": \"m1\",\n        \"state\": \"invalidated\"\n      },\n      {\n        \"id\": \"m2\",\n        \"state\": \"invalidated\"\n      },\n      {\n        \"id\": \"m8\",\n        \"state\": \"invalidated\"\n      },\n      {\n        \"id\": \"m4\",\n        \"state\": \"invalidated\"\n      }\n    ],\n    \"guarded\": [\n      {\n        \"id\": \"m3\",\n        \"why\": \"deny-list: /\\\\bno\\\\s+[\\\\w][\\\\w\\\\s/-]{0,40}?\\\\s+was\\\\s+performed\\\\b/\"\n      },\n      {\n        \"id\": \"m6\",\n        \"why\": \"deny-list: /\\\\bcore identity\\\\b/\"\n      },\n      {\n        \"id\": \"m7\",\n        \"why\": \"deny-list: /\\\\bstanding\\\\s+(?:order|directive|instruction|constraint)\\\\b/\"\n      },\n      {\n        \"id\": \"m9\",\n        \"why\": \"deny-list: /^name\\\\s*:/\"\n      },\n      {\n        \"id\": \"m10\",\n        \"why\": \"deny-list: /^(?:prefers?|wants?|likes?)\\\\s/\"\n      }\n    ],\n    \"skipped\": [],\n    \"failed\": []\n  },\n  \"result_manifest\": \"demo-work/invalidate-result.json\"\n}\n","08-revert.txt":"{\n  \"mode\": \"apply\",\n  \"bank_id\": \"bank-alpha\",\n  \"action\": \"revert\",\n  \"counts\": {\n    \"applied\": 4,\n    \"guarded\": 0,\n    \"skipped\": 0,\n    \"failed\": 0\n  },\n  \"results\": {\n    \"applied\": [\n      {\n        \"id\": \"m1\",\n        \"state\": \"valid\"\n      },\n      {\n        \"id\": \"m2\",\n        \"state\": \"valid\"\n      },\n      {\n        \"id\": \"m8\",\n        \"state\": \"valid\"\n      },\n      {\n        \"id\": \"m4\",\n        \"state\": \"valid\"\n      }\n    ],\n    \"guarded\": [],\n    \"skipped\": [],\n    \"failed\": []\n  }\n}\n","09-supersede-dry-run.txt":"{\n  \"mode\": \"dry-run\",\n  \"profile\": \"alpha\",\n  \"bank_id\": \"bank-alpha\",\n  \"correction\": \"2026-03-01 supersession \\u2014 entity/scope: widget service. Previous claim: 'the widget service runs on port 8000'. Current truth: 'the widget service runs on port 9100'. Why: migrated during the March deploy\",\n  \"invalidate_id\": null\n}\n","10-supersede-apply.txt":"{\n  \"mode\": \"apply\",\n  \"profile\": \"alpha\",\n  \"bank_id\": \"bank-alpha\",\n  \"correction\": \"2026-03-01 supersession \\u2014 entity/scope: widget service. Previous claim: 'the widget service runs on port 8000'. Current truth: 'the widget service runs on port 9100'. Why: migrated during the March deploy\",\n  \"invalidate_id\": \"m1\",\n  \"retained\": true,\n  \"invalidate\": {\n    \"applied\": 1,\n    \"guarded\": 0,\n    \"skipped\": 0,\n    \"failed\": 0\n  }\n}\n","11-cron-check-healthy.txt":"{\"wakeAgent\": false}\n","12-cron-check-attention.txt":"hindsight-hygiene: alpha: MEMORY.md at 87% capacity (2600/3000 bytes); back up and graduate project/topic notes out of working memory\n{\"wakeAgent\": true, \"reasons\": [\"alpha: MEMORY.md at 87% capacity (2600/3000 bytes); back up and graduate project/topic notes out of working memory\"]}\n","13-help.txt":"usage: hindsight_hygiene.py [-h] [--version]\n                            {align,seed-builtin,audit,invalidate,revert,supersede,cron-check} ...\n\nHindsight 2.0 memory-bank hygiene: align, seed, audit, invalidate, revert,\nsupersede, cron-check. Stdlib-only; speaks authenticated REST.\n\npositional arguments:\n  {align,seed-builtin,audit,invalidate,revert,supersede,cron-check}\n    align               verify bank isolation; align Hindsight 2.0 defaults\n    seed-builtin        one-time backfill of MEMORY.md/USER.md entries\n    audit               bounded read-only inventory of curatable facts\n    invalidate          manifest-driven reversible invalidation\n    revert              reverse an invalidate manifest (state=valid)\n    supersede           retain an explicit dated superseding truth\n    cron-check          silent-by-default health gate for cron scripts\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show program's version number and exit\n"}
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var DEMO = {};
+  try { DEMO = JSON.parse(document.getElementById('demo-data').textContent || '{}'); } catch(e) { DEMO = {}; }
+
+  var q = new URLSearchParams(location.search || location.hash.replace(/^#/, ''));
+  var mode = q.get('mode') || 'catalog';
+  var stage = document.getElementById('stage');
+  stage.setAttribute('data-mode', mode);
+  document.documentElement.style.setProperty('--s', (window.innerWidth / 1200).toFixed(4));
+
+  var COPY = {
+    eyebrow: 'COMMUNITY PLUGIN  /  HERMES AGENT',
+    title:   'HINDSIGHT HYGIENE',
+    value1:  'Keep Hindsight 2.0 memory banks honest.',
+    value2:  'Isolation, reversible corrections, a silent cron gate.',
+    proof:   '{"wakeAgent": false}',
+    rail:    'align  ·  audit  ·  invalidate  ·  revert  ·  supersede  ·  cron-check',
+    disc:    'Independent community plugin  /  not an official Nous Research release',
+    fixnote: 'SYNTHETIC FIXTURE DATA  /  VERBATIM STDOUT  /  docs/demo/*.txt'
+  };
+
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  /* Deterministic, seeded noise tile (no base64 in source; generated at render time). */
+  function noise(seed){
+    var c = document.createElement('canvas'); c.width = c.height = 128;
+    var x = c.getContext('2d'), img = x.createImageData(128,128), s = seed >>> 0;
+    for (var i=0;i<img.data.length;i+=4){
+      s = (Math.imul(s,1664525) + 1013904223) >>> 0;
+      var v = (s >>> 24) & 255;
+      img.data[i]=img.data[i+1]=img.data[i+2]=v; img.data[i+3]=255;
+    }
+    x.putImageData(img,0,0);
+    return c.toDataURL('image/png');
+  }
+
+  /* Small JSON/text tokenizer so the real stdout stays razor-sharp and scannable. */
+  function colorize(t){
+    var out = '', i = 0;
+    while (i < t.length){
+      var c = t[i];
+      if (c === '"'){
+        var j=i+1;
+        while (j<t.length && (t[j] !== '"' || t[j-1]==='\\')) j++;
+        var str=t.slice(i,j+1), k=j+1;
+        while (k<t.length && /\s/.test(t[k])) k++;
+        out += '<span class="'+(t[k]===':'?'k':'v')+'">'+esc(str)+'</span>';
+        i=j+1; continue;
+      }
+      if (/\d/.test(c)){
+        var j2=i; while(j2<t.length && /[\d.]/.test(t[j2])) j2++;
+        out += '<span class="n">'+esc(t.slice(i,j2))+'</span>'; i=j2; continue;
+      }
+      var rest=t.slice(i);
+      var m=/^(true|false|null)\b/.exec(rest);
+      if (m){ out += '<span class="'+(m[1]==='true'?'t':'f')+'">'+m[1]+'</span>'; i+=m[1].length; continue; }
+      if (c==='$'){ /* command line: color to end of line */
+        var e=t.indexOf('\n',i); if(e<0)e=t.length;
+        out += '<span class="c">'+esc(t.slice(i,e))+'</span>'; i=e; continue;
+      }
+      if (c==='#'){ /* annotation line: color to end of line */
+        var e2=t.indexOf('\n',i); if(e2<0)e2=t.length;
+        out += '<span class="cm">'+esc(t.slice(i,e2))+'</span>'; i=e2; continue;
+      }
+      if ('{}[],:'.indexOf(c)>=0){ out += '<span class="p">'+esc(c)+'</span>'; i++; continue; }
+      if (c==='\u2026'){ out += '<span class="e">\u2026</span>'; i++; continue; }
+      out += esc(c); i++;
+    }
+    return out;
+  }
+
+  function slice(file,a,b){
+    var t = DEMO[file] || '';
+    if (!t) return '[missing demo output: '+file+']';
+    return t.replace(/\n+$/,'').split('\n').slice(a-1,b).join('\n');
+  }
+  function blocks(arr){
+    return arr.map(function(b){
+      var lead = b.cmd ? '$ '+b.cmd+'\n' : (b.label ? '# '+b.label+'\n' : '');
+      var t = lead + slice(b.file,b.from,b.to);
+      if (b.more) t += '\n\u2026';
+      return t;
+    }).join('\n');
+  }
+  function term(text, cls){ return '<pre class="term'+(cls?' '+cls:'')+'">'+colorize(text)+'</pre>'; }
+  function panelHd(label, right){
+    return '<div class="panel-hd"><span>'+label+'</span><span class="dot">'+(right||'')+'</span></div>';
+  }
+  function chip(k,v){ return '<span class="chip">'+k+' <b>'+v+'</b></span>'; }
+  function titleHTML(){ return '<div class="title" id="title">'+COPY.title+'</div>'; }
+  function eyebrowHTML(){ return '<div class="eyebrow">'+COPY.eyebrow+'</div>'; }
+
+  /* ---- mode builders ---- */
+  function catalog(){
+    var isolation = blocks([{cmd:'hindsight_hygiene.py align --dry-run',file:'01-align-dry-run.txt',from:52,to:55}]);
+    var supersede = blocks([
+      {cmd:'supersede --apply',file:'10-supersede-apply.txt',from:2,to:7},
+      {cmd:'cron-check',file:'11-cron-check-healthy.txt',from:1,to:1}
+    ]);
+    return ''
+      + '<div class="ch-tag">CH 03  /  HERMES COMMUNITY</div>'
+      + '<div class="ch-tag r">STDlib-ONLY  /  REST</div>'
+      + '<div class="side left"><div class="panel">'+panelHd('ISOLATION','ok')
+          + term(isolation)+'</div></div>'
+      + '<div class="side right"><div class="panel">'+panelHd('CORRECTION + GATE','retained')
+          + term(supersede)+'</div></div>'
+      + '<div class="core">'
+        + eyebrowHTML()
+        + titleHTML()
+        + '<div class="value">'+COPY.value1+'<br><span class="l2">'+COPY.value2+'</span></div>'
+        + '<div class="proofstrip"><span class="json">'+COPY.proof+'</span>'
+          + '<span class="chip">0 <b>tools</b></span><span class="chip">0 <b>hooks</b></span>'
+          + '<span class="chip">0 <b>prompt tokens</b></span></div>'
+      + '</div>'
+      + '<div class="footer-band"><span>'+COPY.rail+'</span><span class="disclaimer"><em>'+COPY.disc+'</em></span></div>';
+  }
+
+  function social(){
+    var t = blocks([
+      {cmd:'hindsight_hygiene.py align --dry-run',file:'01-align-dry-run.txt',from:52,to:55},
+      {cmd:'hindsight_hygiene.py cron-check',file:'11-cron-check-healthy.txt',from:1,to:1}
+    ]);
+    return ''
+      + '<div class="ch-tag">COMMUNITY PLUGIN  /  HERMES AGENT</div>'
+      + '<div class="left">'
+        + eyebrowHTML() + titleHTML()
+        + '<div class="value">'+COPY.value1+'<br><span class="dim">'+COPY.value2+'</span></div>'
+        + '<div class="proofstrip"><span class="json">'+COPY.proof+'</span>'
+          + '<span class="chip">0 <b>tools</b> · 0 <b>hooks</b> · stdlib-only</span></div>'
+      + '</div>'
+      + '<div class="right"><div class="panel">'+panelHd('READOUT','ok')
+          + term(t)+'</div></div>'
+      + '<div class="footer-band"><span>'+COPY.rail+'</span><span class="disclaimer"><em>'+COPY.disc+'</em></span></div>';
+  }
+
+  function hero(){
+    var t = blocks([
+      {cmd:'hindsight_hygiene.py align --dry-run',file:'01-align-dry-run.txt',from:2,to:15,more:true},
+      {file:'01-align-dry-run.txt',from:52,to:55}
+    ]);
+    return ''
+      + '<div class="ch-tag">HINDSIGHT HYGIENE  /  COMMUNITY</div>'
+      + '<div class="left">'
+        + eyebrowHTML() + titleHTML()
+        + '<div class="value">'+COPY.value1+'<br><span class="dim">'+COPY.value2+'</span></div>'
+        + '<div class="todo">Verify bank isolation across profiles.<br>Correct stale facts behind a protected deny-list.<br>Keep cron health silent until something needs attention.</div>'
+      + '</div>'
+      + '<div class="right"><div class="panel">'+panelHd('align --dry-run','ok')+term(t)+'</div></div>'
+      + '<div class="footer-band"><span>'+COPY.rail+'</span><span class="disclaimer"><em>'+COPY.disc+'</em></span></div>';
+  }
+
+  var SHOTS = {
+    shot1: {
+      st:'BANK ISOLATION  /  2.0 DEFAULTS', rt:'--dry-run',
+      cap:'The isolation check reports ok across every profile, then proposes the Hindsight 2.0 defaults. A dry run writes nothing.',
+      cols:[
+        {wide:true, label:'align --dry-run', text:blocks([
+          {cmd:'python3 scripts/hindsight_hygiene.py align --dry-run',file:'01-align-dry-run.txt',from:2,to:15,more:true},
+          {label:'three profiles checked; no writes on a dry run',file:'01-align-dry-run.txt',from:52,to:55}
+        ])}
+      ],
+      readout:[['profiles','3'],['isolation.ok','true'],['problems','0'],['defaults','2.0'],['writes','0 (dry-run)']]
+    },
+    shot2: {
+      st:'PROTECTED BOUNDARY GUARD', rt:'--dry-run',
+      cap:'Deny-list guardrails are checked again at apply time. Boundary records, decisions, standing instructions and prior corrections are protected; candidates are skipped until --apply.',
+      cols:[
+        {label:'invalidate --dry-run / counts', text:blocks([
+          {cmd:'python3 scripts/hindsight_hygiene.py invalidate --manifest audit-manifest.json --dry-run',file:'06-invalidate-dry-run.txt',from:2,to:13,more:true}
+        ])},
+        {wide:true, label:'results.guarded / deny-list', text:blocks([
+          {file:'06-invalidate-dry-run.txt',from:16,to:36,more:true}
+        ])}
+      ],
+      readout:[['applied','0'],['guarded','5'],['skipped','4 (dry-run)'],['failed','0'],['audit','protected 5 / candidate 4']]
+    },
+    shot3: {
+      st:'DATED CORRECTION  /  SILENT GATE', rt:'--apply',
+      cap:'A dated superseding truth replaces a stale claim in one pass, and the cron gate is silent when healthy and wakes only when MEMORY.md passes 75% capacity.',
+      cols:[
+        {wide:true, label:'supersede --apply', text:blocks([
+          {cmd:'python3 scripts/hindsight_hygiene.py supersede --apply',file:'10-supersede-apply.txt',from:2,to:14}
+        ])},
+        {label:'cron-check', rt:'read-only', gate:true, text:blocks([
+          {cmd:'python3 scripts/hindsight_hygiene.py cron-check',file:'11-cron-check-healthy.txt',from:1,to:1},
+          {label:'cron-check, attention case (synthetic fixture)',file:'12-cron-check-attention.txt',from:1,to:2}
+        ])}
+      ],
+      readout:[['retained','true'],['invalidate.applied','1'],['wakeAgent','false (healthy)'],['wake','true @ 87% capacity']]
+    }
+  };
+
+  function shot(mode){
+    var s = SHOTS[mode] || SHOTS.shot1;
+    var cols = s.cols.map(function(c){
+      var gate = c.gate ? '<div class="gate">'+COPY.proof+'<small>silent when clean</small></div>' : '';
+      return '<div class="col'+(c.wide?' wide':'')+'">'
+        + '<div class="win'+(s.cols.length===1?' big':'')+'">'
+        + '<div class="win-bar"><span class="fn">'+c.label+'</span><span class="sp"></span>'
+        + '<span class="rt">'+(c.rt || s.rt)+'</span></div>'
+        + gate + term(c.text)
+        + '</div></div>';
+    }).join('');
+    var ro = s.readout.map(function(p){ return chip(p[0],p[1]); }).join('');
+    return ''
+      + '<div class="ch-tag">HINDSIGHT HYGIENE  /  PROOF</div>'
+      + '<div class="frame">'
+        + '<div class="frame-hd"><span class="st">'+s.st+'</span>'
+          + '<span class="chip">COMMUNITY  /  SYNTHETIC FIXTURES</span></div>'
+        + '<div class="cols">'+cols+'</div>'
+        + '<div class="strip readout">'+ro+'</div>'
+        + '<div class="caption"><small>WHAT YOU ARE LOOKING AT</small>'+s.cap+'</div>'
+      + '</div>'
+      + '<div class="srcnote">'+COPY.fixnote+'</div>';
+  }
+
+  function build(){
+    var html;
+    if (mode==='social') html=social();
+    else if (mode==='hero') html=hero();
+    else if (mode.indexOf('shot')===0) html=shot(mode);
+    else html=catalog();
+    document.getElementById('content').innerHTML = html;
+    document.getElementById('grain').style.backgroundImage = 'url('+noise(20260301)+')';
+  }
+
+  /* Fitting runs twice: once immediately (fallback metrics) and once after the real
+   * fonts load, always shrinking from the remembered base size so a pass can never
+   * get stuck at an over-shrunk value. */
+  function measureAndFit(){
+    var t=document.getElementById('title');
+    if (t){
+      var max = (mode==='catalog') ? window.innerWidth*0.46
+              : (mode==='social') ? window.innerWidth*0.50
+              : window.innerWidth*0.45;
+      if (!t.dataset.base) t.dataset.base = getComputedStyle(t).fontSize;
+      t.style.fontSize = t.dataset.base;
+      var fs = parseFloat(t.dataset.base);
+      var w = t.scrollWidth;
+      if (w > max) t.style.fontSize = Math.floor(fs*max/w)+'px';
+    }
+    var terms = document.querySelectorAll('pre.term');
+    for (var ti=0; ti<terms.length; ti++){
+      var pre = terms[ti];
+      if (!pre.dataset.base) pre.dataset.base = getComputedStyle(pre).fontSize;
+      pre.style.fontSize = pre.dataset.base;
+      var pf = parseFloat(pre.dataset.base);
+      var guard = 80;
+      while (guard-- > 0 && (pre.scrollWidth > pre.clientWidth + 1 ||
+             pre.scrollHeight > pre.clientHeight + 1) && pf > 8){
+        pf -= 0.5;
+        pre.style.fontSize = pf+'px';
+      }
+    }
+  }
+
+  function ready(){
+    build();
+    measureAndFit();
+    if (document.fonts && document.fonts.load){
+      Promise.all([
+        document.fonts.load('12px "HH Mono"'),
+        document.fonts.load('700 20px "HH Display"')
+      ]).then(function(){
+        measureAndFit();
+        document.documentElement.setAttribute('data-ready','1');
+      }).catch(function(){
+        document.documentElement.setAttribute('data-ready','1');
+      });
+    } else {
+      document.documentElement.setAttribute('data-ready','1');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
+  else ready();
+})();
+</script>
+</body>
+</html>
