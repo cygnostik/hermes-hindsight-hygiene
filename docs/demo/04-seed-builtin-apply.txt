@@ -1,0 +1,12 @@
+{
+  "mode": "apply",
+  "profile": "alpha",
+  "bank_id": "bank-alpha",
+  "files": [
+    "hermes-home/profiles/alpha/memories/MEMORY.md",
+    "hermes-home/profiles/alpha/memories/USER.md"
+  ],
+  "entries": 5,
+  "batches": 1,
+  "retained": 5
+}

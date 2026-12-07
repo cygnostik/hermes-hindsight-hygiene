@@ -1,0 +1,19 @@
+usage: hindsight_hygiene.py [-h] [--version]
+                            {align,seed-builtin,audit,invalidate,revert,supersede,cron-check} ...
+
+Hindsight 2.0 memory-bank hygiene: align, seed, audit, invalidate, revert,
+supersede, cron-check. Stdlib-only; speaks authenticated REST.
+
+positional arguments:
+  {align,seed-builtin,audit,invalidate,revert,supersede,cron-check}
+    align               verify bank isolation; align Hindsight 2.0 defaults
+    seed-builtin        one-time backfill of MEMORY.md/USER.md entries
+    audit               bounded read-only inventory of curatable facts
+    invalidate          manifest-driven reversible invalidation
+    revert              reverse an invalidate manifest (state=valid)
+    supersede           retain an explicit dated superseding truth
+    cron-check          silent-by-default health gate for cron scripts
+
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit

@@ -1,0 +1,14 @@
+{
+  "mode": "apply",
+  "profile": "alpha",
+  "bank_id": "bank-alpha",
+  "correction": "2026-03-01 supersession \u2014 entity/scope: widget service. Previous claim: 'the widget service runs on port 8000'. Current truth: 'the widget service runs on port 9100'. Why: migrated during the March deploy",
+  "invalidate_id": "m1",
+  "retained": true,
+  "invalidate": {
+    "applied": 1,
+    "guarded": 0,
+    "skipped": 0,
+    "failed": 0
+  }
+}

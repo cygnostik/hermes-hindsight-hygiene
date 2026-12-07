@@ -1,0 +1,2 @@
+hindsight-hygiene: alpha: MEMORY.md at 87% capacity (2600/3000 bytes); back up and graduate project/topic notes out of working memory
+{"wakeAgent": true, "reasons": ["alpha: MEMORY.md at 87% capacity (2600/3000 bytes); back up and graduate project/topic notes out of working memory"]}

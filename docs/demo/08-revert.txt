@@ -1,0 +1,34 @@
+{
+  "mode": "apply",
+  "bank_id": "bank-alpha",
+  "action": "revert",
+  "counts": {
+    "applied": 4,
+    "guarded": 0,
+    "skipped": 0,
+    "failed": 0
+  },
+  "results": {
+    "applied": [
+      {
+        "id": "m1",
+        "state": "valid"
+      },
+      {
+        "id": "m2",
+        "state": "valid"
+      },
+      {
+        "id": "m8",
+        "state": "valid"
+      },
+      {
+        "id": "m4",
+        "state": "valid"
+      }
+    ],
+    "guarded": [],
+    "skipped": [],
+    "failed": []
+  }
+}

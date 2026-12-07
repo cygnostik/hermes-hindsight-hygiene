@@ -1,0 +1,56 @@
+{
+  "mode": "dry-run",
+  "home": "hermes-home",
+  "profiles": [
+    {
+      "profile": "default",
+      "config": "hermes-home/hindsight/config.json",
+      "bank_id": "bank-default",
+      "mode": "cloud",
+      "actions": [
+        "set mirror_builtin_memory=True (2.0 default)",
+        "set recall_types='observation' (2.0 default)",
+        "set retain_cron=False (2.0 default)",
+        "set retain_kanban=False (2.0 default)",
+        "set retain_bot_turns=False (2.0 default)"
+      ],
+      "warnings": []
+    },
+    {
+      "profile": "alpha",
+      "config": "hermes-home/profiles/alpha/hindsight/config.json",
+      "bank_id": "bank-alpha",
+      "mode": "cloud",
+      "actions": [
+        "set mirror_builtin_memory=True (2.0 default)",
+        "set recall_types='observation' (2.0 default)",
+        "align retain_cron: True -> False",
+        "set retain_kanban=False (2.0 default)",
+        "align retain_bot_turns: True -> False",
+        "migrate dead key 'bank_mission' -> server bank config 'observations_mission', then remove locally",
+        "migrate dead key 'bank_retain_mission' -> server bank config 'retain_mission', then remove locally"
+      ],
+      "warnings": [
+        "mission migration needs --apply (writes config + server PATCH)"
+      ]
+    },
+    {
+      "profile": "beta",
+      "config": "hermes-home/profiles/beta/hindsight/config.json",
+      "bank_id": "bank-beta",
+      "mode": "cloud",
+      "actions": [
+        "set mirror_builtin_memory=True (2.0 default)",
+        "set recall_types='observation' (2.0 default)",
+        "set retain_cron=False (2.0 default)",
+        "set retain_kanban=False (2.0 default)",
+        "set retain_bot_turns=False (2.0 default)"
+      ],
+      "warnings": []
+    }
+  ],
+  "isolation": {
+    "ok": true,
+    "problems": []
+  }
+}

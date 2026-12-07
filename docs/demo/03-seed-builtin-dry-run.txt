@@ -1,0 +1,19 @@
+{
+  "mode": "dry-run",
+  "profile": "alpha",
+  "bank_id": "bank-alpha",
+  "files": [
+    "hermes-home/profiles/alpha/memories/MEMORY.md",
+    "hermes-home/profiles/alpha/memories/USER.md"
+  ],
+  "entries": 5,
+  "batches": 0,
+  "retained": 0,
+  "sample": [
+    "Core identity: a maintenance assistant.",
+    "Standing directive: keep answers concise.",
+    "The widget service runs on port 8000.",
+    "Name: Example",
+    "Prefers concise output"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "mode": "dry-run",
+  "bank_id": "bank-alpha",
+  "api_url": "http://127.0.0.1:59172",
+  "action": "invalidate",
+  "reason": "hindsight-hygiene curation",
+  "at": "2026-03-01",
+  "counts": {
+    "applied": 0,
+    "guarded": 5,
+    "skipped": 4,
+    "failed": 0
+  },
+  "results": {
+    "applied": [],
+    "guarded": [
+      {
+        "id": "m3",
+        "why": "deny-list: /\\bno\\s+[\\w][\\w\\s/-]{0,40}?\\s+was\\s+performed\\b/"
+      },
+      {
+        "id": "m6",
+        "why": "deny-list: /\\bcore identity\\b/"
+      },
+      {
+        "id": "m7",
+        "why": "deny-list: /\\bstanding\\s+(?:order|directive|instruction|constraint)\\b/"
+      },
+      {
+        "id": "m9",
+        "why": "deny-list: /^name\\s*:/"
+      },
+      {
+        "id": "m10",
+        "why": "deny-list: /^(?:prefers?|wants?|likes?)\\s/"
+      }
+    ],
+    "skipped": [
+      {
+        "id": "m1",
+        "why": "dry-run"
+      },
+      {
+        "id": "m2",
+        "why": "dry-run"
+      },
+      {
+        "id": "m8",
+        "why": "dry-run"
+      },
+      {
+        "id": "m4",
+        "why": "dry-run"
+      }
+    ],
+    "failed": []
+  }
+}

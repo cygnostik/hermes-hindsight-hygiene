@@ -1,0 +1,59 @@
+{
+  "mode": "apply",
+  "bank_id": "bank-alpha",
+  "api_url": "http://127.0.0.1:59172",
+  "action": "invalidate",
+  "reason": "stale port claim, case DEMO-001",
+  "at": "2026-03-01",
+  "counts": {
+    "applied": 4,
+    "guarded": 5,
+    "skipped": 0,
+    "failed": 0
+  },
+  "results": {
+    "applied": [
+      {
+        "id": "m1",
+        "state": "invalidated"
+      },
+      {
+        "id": "m2",
+        "state": "invalidated"
+      },
+      {
+        "id": "m8",
+        "state": "invalidated"
+      },
+      {
+        "id": "m4",
+        "state": "invalidated"
+      }
+    ],
+    "guarded": [
+      {
+        "id": "m3",
+        "why": "deny-list: /\\bno\\s+[\\w][\\w\\s/-]{0,40}?\\s+was\\s+performed\\b/"
+      },
+      {
+        "id": "m6",
+        "why": "deny-list: /\\bcore identity\\b/"
+      },
+      {
+        "id": "m7",
+        "why": "deny-list: /\\bstanding\\s+(?:order|directive|instruction|constraint)\\b/"
+      },
+      {
+        "id": "m9",
+        "why": "deny-list: /^name\\s*:/"
+      },
+      {
+        "id": "m10",
+        "why": "deny-list: /^(?:prefers?|wants?|likes?)\\s/"
+      }
+    ],
+    "skipped": [],
+    "failed": []
+  },
+  "result_manifest": "demo-work/invalidate-result.json"
+}

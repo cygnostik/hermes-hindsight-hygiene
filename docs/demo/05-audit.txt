@@ -1,0 +1,13 @@
+{
+  "bank_id": "bank-alpha",
+  "api_url": "http://127.0.0.1:59172",
+  "profile": "alpha",
+  "generated_at": "2026-03-01",
+  "max_items": 1000,
+  "counts": {
+    "protected": 5,
+    "candidate": 4,
+    "skipped_type": 0
+  },
+  "items": "written to demo-work/audit-manifest.json"
+}
